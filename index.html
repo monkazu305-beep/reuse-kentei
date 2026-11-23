@@ -486,6 +486,45 @@ td.r, th.r { text-align: right; }
   }
   function chQs(ch) { return DATA.questions.filter(function (q) { return q.ch === ch; }); }
 
+  /* ---------- 本番模試の結果を店長の Microsoft Forms に送る ----------
+     questions.json の reportUrl に、Forms の「事前入力された URL」を入れておく。
+     その URL の回答欄に入っている SCORE・RESULT などの目印を、実際の結果に置き換えて開く。
+     reportUrl が空のあいだは、送信ボタンは出ない。 */
+  function fmtDateFull(t) {
+    var d = new Date(t);
+    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function reportUrl(m) {
+    var tpl = DATA && DATA.reportUrl;
+    if (!tpl || !m || !m.exam) return '';
+    var chapters = DATA.chapters.filter(function (c) { return m.by && m.by[c.id]; })
+      .map(function (c) { return c.title + ' ' + m.by[c.id][0] + '/' + m.by[c.id][1]; }).join('・');
+    var values = {
+      SCORE: String(m.score), RESULT: m.pass ? '合格' : '不合格', CORRECT: m.c + '/' + m.n,
+      DATE: fmtDateFull(m.t), TIME: fmtTime(m.sec) + (m.timeUp ? '（時間切れ）' : ''), CHAPTERS: chapters
+    };
+    var q = tpl.indexOf('?');
+    if (q < 0) return tpl;
+    // only answer values are touched; the form id and other parameters stay exactly as copied
+    var parts = tpl.slice(q + 1).split('&').map(function (p) {
+      var eq = p.indexOf('=');
+      if (eq < 0) return p;
+      var raw = p.slice(eq + 1), val;
+      try { val = decodeURIComponent(raw.replace(/\+/g, ' ')); } catch (e) { return p; }
+      var quoted = /^".*"$/.test(val), key = quoted ? val.slice(1, -1) : val;
+      if (!Object.prototype.hasOwnProperty.call(values, key)) return p;
+      var enc = encodeURIComponent(values[key]);
+      return p.slice(0, eq + 1) + (quoted ? '%22' + enc + '%22' : enc);
+    });
+    return tpl.slice(0, q + 1) + parts.join('&');
+  }
+  function reportButton(m, label, sub, primary) {
+    var url = reportUrl(m);
+    if (!url) return '';
+    return '<a class="btn' + (primary ? ' btn-primary' : '') + '" href="' + esc(url) + '" target="_blank" rel="noopener" data-report="1">' +
+      '<span class="grow">' + label + '<span class="sub">' + sub + '</span></span><span class="chev">›</span></a>';
+  }
+
   /* ---------- stats ---------- */
   function statsFor(qs) {
     var s = { total: qs.length, done: 0, ok: 0, ng: 0, n: 0, c: 0 };
@@ -943,6 +982,7 @@ td.r, th.r { text-align: right; }
     var last = store.mocks.filter(function (m) { return m.exam; })[0];
     if (last) h += '<p class="verdict-sub">前回の本番模試：' + last.score + '点（' + (last.pass ? '合格' : '不合格') + '）・' + fmtDate(last.t) + '</p>';
     h += '<button type="button" class="btn btn-primary btn-center" data-act="exam-start"><span class="grow">開始する（' + EXAM.sec / 60 + '分）</span></button>';
+    if (last) h += reportButton(last, '前回の結果を店長に送る', fmtDate(last.t) + '・' + last.score + '点の結果を送ります', false);
     h += '</div>';
     return h;
   }
@@ -954,8 +994,14 @@ td.r, th.r { text-align: right; }
     var wrong = n - c;
     var h = '<div class="wrap"><a class="back" href="#home">‹ ホーム</a>';
     h += '<h1 class="page-title"><small>' + esc(s.title) + 'の結果</small>' + (s.mode === 'mock' ? '採点しました' : 'おつかれさまでした') + '</h1>';
-    if (s.exam) h += judgeCard(s, c, n);
-    else h += '<section class="card score">' + ring(c, n) + '<div><p class="score-big">' + c + '<small> / ' + n + '問</small></p>' +
+    var sendBtn = '';
+    if (s.exam) {
+      h += judgeCard(s, c, n);
+      var rec = store.mocks.filter(function (m) { return m.exam && m.t === s.end; })[0];
+      sendBtn = reportButton(rec, '店長に結果を送る', 'Formsが開きます。送信を押すと届きます', true);
+      if (sendBtn) h += '<section class="stack">' + sendBtn + '</section>';
+    }
+    else h +='<section class="card score">' + ring(c, n) + '<div><p class="score-big">' + c + '<small> / ' + n + '問</small></p>' +
       '<p class="verdict-sub">' + (s.mode === 'mock' ? '所要時間 ' + fmtTime(Math.round((s.end - s.start) / 1000)) : '正解 ' + c + '問・不正解 ' + wrong + '問') + '</p></div></section>';
 
     var chs = {};
@@ -971,7 +1017,7 @@ td.r, th.r { text-align: right; }
     }
 
     h += '<section class="stack">';
-    if (wrong) h += '<button type="button" class="btn btn-primary" data-act="retry"><span class="grow">間違えた' + wrong + '問を解き直す<span class="sub">解説つきで1問ずつ</span></span><span class="chev">›</span></button>';
+    if (wrong) h += '<button type="button" class="btn' + (sendBtn ? '' : ' btn-primary') + '" data-act="retry"><span class="grow">間違えた' + wrong + '問を解き直す<span class="sub">解説つきで1問ずつ</span></span><span class="chev">›</span></button>';
     h += '<a class="btn" href="#home"><span class="grow">ホームに戻る</span><span class="chev">›</span></a></section>';
 
     h += '<section class="stack"><h2 class="section-label">1問ずつ確認</h2><div class="card">';
