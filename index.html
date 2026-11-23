@@ -486,7 +486,7 @@ td.r, th.r { text-align: right; }
   }
   function chQs(ch) { return DATA.questions.filter(function (q) { return q.ch === ch; }); }
 
-  /* ---------- 本番模試の結果を店長の Microsoft Forms に送る ----------
+  /* ---------- 本番模試の結果を Microsoft Forms に送る ----------
      questions.json の reportUrl に、Forms の「事前入力された URL」を入れておく。
      その URL の回答欄に入っている SCORE・RESULT などの目印を、実際の結果に置き換えて開く。
      reportUrl が空のあいだは、送信ボタンは出ない。 */
@@ -982,7 +982,7 @@ td.r, th.r { text-align: right; }
     var last = store.mocks.filter(function (m) { return m.exam; })[0];
     if (last) h += '<p class="verdict-sub">前回の本番模試：' + last.score + '点（' + (last.pass ? '合格' : '不合格') + '）・' + fmtDate(last.t) + '</p>';
     h += '<button type="button" class="btn btn-primary btn-center" data-act="exam-start"><span class="grow">開始する（' + EXAM.sec / 60 + '分）</span></button>';
-    if (last) h += reportButton(last, '前回の結果を店長に送る', fmtDate(last.t) + '・' + last.score + '点の結果を送ります', false);
+    if (last) h += reportButton(last, '前回の結果を送る', fmtDate(last.t) + '・' + last.score + '点の結果を送ります', false);
     h += '</div>';
     return h;
   }
@@ -998,7 +998,7 @@ td.r, th.r { text-align: right; }
     if (s.exam) {
       h += judgeCard(s, c, n);
       var rec = store.mocks.filter(function (m) { return m.exam && m.t === s.end; })[0];
-      sendBtn = reportButton(rec, '店長に結果を送る', 'Formsが開きます。送信を押すと届きます', true);
+      sendBtn = reportButton(rec, '結果を送る', 'Formsが開きます。送信を押すと届きます', true);
       if (sendBtn) h += '<section class="stack">' + sendBtn + '</section>';
     }
     else h +='<section class="card score">' + ring(c, n) + '<div><p class="score-big">' + c + '<small> / ' + n + '問</small></p>' +
