@@ -245,6 +245,8 @@ button { font: inherit; color: inherit; }
   border: 1px solid var(--line); background: var(--surface); font-size: 12px; font-weight: 700; color: var(--ink);
 }
 .chip.multi { border-color: var(--pick); color: var(--pick); background: var(--pick-bg); }
+.chip.diff.hard { border-color: var(--ng); color: var(--ng); background: var(--ng-bg); }
+.chip.diff.easy { border-color: var(--ok); color: var(--ok); background: var(--ok-bg); }
 .q-text { font-size: 18px; line-height: 1.75; font-weight: 700; white-space: pre-line; }
 
 .choices { display: flex; flex-direction: column; gap: 10px; }
@@ -432,6 +434,7 @@ td.r, th.r { text-align: right; }
   var EXAM = { n: 50, sec: 3600, point: 2, pass: 90 };
   var app = document.getElementById('app');
   var DATA = null, QMAP = {}, CHMAP = {};
+  var STATS = null; // みんなの正答率（stats.json）。なければ表示しない
   var store = loadStore();
   var tick = null;
   var resetOpen = false;
@@ -485,6 +488,26 @@ td.r, th.r { text-align: right; }
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
   function chQs(ch) { return DATA.questions.filter(function (q) { return q.ch === ch; }); }
+
+  /* ---------- みんなの正答率（分析ページで作った stats.json） ---------- */
+  var STATS_MIN = 5; // 5回以上出題された問題だけ出す
+  function rateOf(id) {
+    var v = STATS && STATS.q && STATS.q[String(id).replace(/^Q-/, '')];
+    if (!v || !(v[1] >= STATS_MIN)) return null;
+    var p = Math.round(v[0] / v[1] * 100);
+    return { p: p, n: v[1], label: p >= 80 ? 'やさしい' : p >= 50 ? 'ふつう' : '難しい', cls: p >= 80 ? 'easy' : p >= 50 ? 'mid' : 'hard' };
+  }
+  function rateChip(id) {
+    var r = rateOf(id);
+    return r ? '<span class="chip diff ' + r.cls + '" title="' + r.n + '回出題">みんなの正答率 ' + r.p + '%・' + r.label + '</span>' : '';
+  }
+  function loadStats() {
+    if (typeof fetch !== 'function') return;
+    fetch('stats.json', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.q) { STATS = j; render(); } })
+      .catch(function () {});
+  }
 
   /* ---------- 本番模試の結果を Microsoft Forms に送る ----------
      questions.json の reportUrl に、Forms の「事前入力された URL」を入れておく。
@@ -872,7 +895,7 @@ td.r, th.r { text-align: right; }
       '<p class="topbar-side">' + clock + '</p></div>' +
       '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + s.ids.length + '" aria-valuenow="' + s.i + '"><i style="width:' + pct(s.i, s.ids.length) + '%"></i></div></div>';
 
-    h += '<div class="stack"><p class="q-meta"><span class="mono">' + q.id + '</span><span>' + esc(CHMAP[q.ch].title) + '</span><span>' + LEVEL[q.level] + '</span>' +
+    h += '<div class="stack"><p class="q-meta"><span class="mono">' + q.id + '</span><span>' + esc(CHMAP[q.ch].title) + '</span>' + (!s.exam && rateOf(q.id) ? rateChip(q.id) : '<span>' + LEVEL[q.level] + '</span>') +
       (multi ? '<span class="chip multi">当てはまるものをすべて選ぶ</span>' : '') + '</p>' +
       '<h1 class="q-text">' + esc(q.q) + '</h1></div>';
 
@@ -1032,7 +1055,8 @@ td.r, th.r { text-align: right; }
       var right = q.answer.map(function (x) { return q.choices[x]; }).join('／');
       h += '<details class="rq"><summary><span class="mk ' + (r.ok ? 'ok' : 'ng') + '">' + (r.ok ? '○' : '×') + '</span>' +
         '<span class="q-row-text"><span class="mono">' + q.id + '</span><span class="clamp">' + esc(q.q.replace(/\n/g, ' ')) + '</span></span><span class="chev">›</span></summary>' +
-        '<div class="rq-body"><dl><dt>あなた</dt><dd>' + esc(yours) + '</dd><dt>正解</dt><dd>' + esc(right) + '</dd></dl>' +
+        '<div class="rq-body"><dl><dt>あなた</dt><dd>' + esc(yours) + '</dd><dt>正解</dt><dd>' + esc(right) + '</dd>' +
+        (rateOf(q.id) ? '<dt>みんな</dt><dd>' + rateChip(q.id) + '</dd>' : '') + '</dl>' +
         '<p class="exp">' + esc(q.exp) + '</p></div></details>';
     });
     h += '</div></section></div>';
@@ -1099,6 +1123,7 @@ td.r, th.r { text-align: right; }
     }
     if (store.session && store.session.ids && store.session.ids.some(function (id) { return !QMAP[id]; })) store.session = null;
     render();
+    loadStats();
   }
   var inline = document.getElementById('qdata');
   var txt = inline ? inline.textContent.trim() : '';
