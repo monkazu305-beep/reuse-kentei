@@ -458,7 +458,15 @@ function renderDiff() {
     (vals.length ? '' : '<span>（5回以上出題された問題がまだありません。結果が増えると表示されます）</span>');
 }
 function diffText() { return JSON.stringify(diffData()); }
-$('diff-dl').addEventListener('click', () => {
+// inside Claude the page saves through the downloads capability; on GitHub Pages a plain link works
+let saver = null;
+if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { saver = d; }).catch(() => {});
+$('diff-dl').addEventListener('click', async () => {
+  if (saver) {
+    try { await saver.save({ filename: 'stats.json', data: diffText() }); $('diff-msg').textContent = '保存しました'; }
+    catch (e) { $('diff-msg').textContent = e && e.code === 'declined' ? '' : '保存できませんでした。「中身をコピー」を使ってください'; }
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([diffText()], { type: 'application/json' }));
   a.download = 'stats.json';
