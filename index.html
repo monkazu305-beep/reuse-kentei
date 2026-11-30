@@ -501,7 +501,8 @@ td.r, th.r { text-align: right; }
       .map(function (c) { return c.title + ' ' + m.by[c.id][0] + '/' + m.by[c.id][1]; }).join('・');
     var values = {
       SCORE: String(m.score), RESULT: m.pass ? '合格' : '不合格', CORRECT: m.c + '/' + m.n,
-      DATE: fmtDateFull(m.t), TIME: fmtTime(m.sec) + (m.timeUp ? '（時間切れ）' : ''), CHAPTERS: chapters
+      DATE: fmtDateFull(m.t), TIME: fmtTime(m.sec) + (m.timeUp ? '（時間切れ）' : ''), CHAPTERS: chapters,
+      ANSWERS: m.ans || ''
     };
     var q = tpl.indexOf('?');
     if (q < 0) return tpl;
@@ -611,7 +612,11 @@ td.r, th.r { text-align: right; }
       var c = s.results.filter(function (r) { return r.ok; }).length;
       var sec = Math.round((s.end - s.start) / 1000);
       var m = { t: s.end, n: s.results.length, c: c, sec: s.limit ? Math.min(sec, s.limit) : sec, by: by };
-      if (s.exam) { m.exam = true; m.score = examScore(c); m.pass = m.score >= EXAM.pass; m.timeUp = !!s.timeUp; }
+      if (s.exam) {
+        m.exam = true; m.score = examScore(c); m.pass = m.score >= EXAM.pass; m.timeUp = !!s.timeUp;
+        // 1問ごとの正誤（例 "0302○,0315×"）。結果送信で集計に使う
+        m.ans = s.results.map(function (r) { return r.id.replace(/^Q-/, '') + (r.ok ? '○' : '×'); }).join(',');
+      }
       store.mocks.unshift(m);
       // 本番模試の記録はすべて残す。ミニ模試・全問模試は直近20回まで
       var nOther = 0;
