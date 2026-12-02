@@ -1,0 +1,36 @@
+# 本番模試の結果が Forms に届くと、Power Automate がこのワークフローを呼びます。
+# 名前なしの「解答の記録・点数・合否」だけを受け取り、stats.json（みんなの正答率）に足します。
+name: みんなの正答率を更新
+
+on:
+  repository_dispatch:
+    types: [kentei-result]
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: stats.json に足して保存
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 同時に何件か届いても数え漏れがないよう、最新の状態に足し直して保存する
+          for try in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 tools/add_result.py
+            if [ -f stats.json ]; then git add stats.json; fi
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m "みんなの正答率を更新"
+            if git push -q origin HEAD:main; then exit 0; fi
+            sleep $(( RANDOM % 8 + try * 2 ))
+          done
+          exit 1

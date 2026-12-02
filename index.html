@@ -489,7 +489,7 @@ td.r, th.r { text-align: right; }
   }
   function chQs(ch) { return DATA.questions.filter(function (q) { return q.ch === ch; }); }
 
-  /* ---------- みんなの正答率（分析ページで作った stats.json） ---------- */
+  /* ---------- みんなの正答率（stats.json。Power Automate から自動で更新） ---------- */
   var STATS_MIN = 5; // 5回以上出題された問題だけ出す
   function rateOf(id) {
     var v = STATS && STATS.q && STATS.q[String(id).replace(/^Q-/, '')];
@@ -503,10 +503,15 @@ td.r, th.r { text-align: right; }
   }
   function loadStats() {
     if (typeof fetch !== 'function') return;
-    fetch('stats.json', { cache: 'no-cache' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.q) { STATS = j; render(); } })
-      .catch(function () {});
+    // statsUrl はリポジトリ上の最新（自動更新される）。届かなければアプリの隣の stats.json を使う
+    var urls = [DATA && DATA.statsUrl, 'stats.json'].filter(Boolean);
+    (function next(i) {
+      if (i >= urls.length) return;
+      fetch(urls[i], { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && j.q) { STATS = j; render(); } else next(i + 1); })
+        .catch(function () { next(i + 1); });
+    })(0);
   }
 
   /* ---------- 本番模試の結果を Microsoft Forms に送る ----------
